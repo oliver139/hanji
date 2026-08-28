@@ -31,7 +31,6 @@ type StrokeSpeed = (typeof STROKE_SPEEDS)[number]
 const SKELETON_DELAY_MS = 100
 const STROKE_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const
 
-const selected = ref<Column>()
 const status = ref<Status>('loading')
 const isLoading = ref(false)
 const showSkeleton = ref(false)
@@ -74,7 +73,7 @@ const { start: revealSkeleton, stop: cancelSkeletonReveal } = useTimeoutFn(
 
 const currentChoice = computed(
   () =>
-    props.choices.find((choice) => choice.column === selected.value) ??
+    props.choices.find((choice) => choice.column === strokeRegion.value) ??
     props.choices[0],
 )
 const visibleChoice = computed(() => {
@@ -161,14 +160,20 @@ const clipPathUrl = (index: number) => `url(#${clipPathId(index)})`
 const isStrokeSpeed = (value: number): value is StrokeSpeed =>
   STROKE_SPEEDS.includes(value as StrokeSpeed)
 
+const strokeRegion = useRouteQuery<Column>('sr')
+const strokeRegionOriginal = strokeRegion.value
 function selectPreferred() {
   const preferred = LOCALE_DICTIONARY_REGION[locale.value]
-  const next = props.choices.find((choice) =>
-    choice.columns.includes(preferred),
+  const next =
+    props.choices.find((choice) =>
+      // FIXME: Problem when setting toggle language
+      choice.columns.includes(strokeRegionOriginal),
+    ) || props.choices.find((choice) => choice.columns.includes(preferred))
+  if (next) strokeRegion.value = next.column
+  else if (
+    !props.choices.some((choice) => choice.column === strokeRegion.value)
   )
-  if (next) selected.value = next.column
-  else if (!props.choices.some((choice) => choice.column === selected.value))
-    selected.value = props.choices[0]?.column
+    strokeRegion.value = props.choices[0]?.column as Column
 }
 
 function setPathElement(
@@ -388,8 +393,8 @@ onBeforeUnmount(() => {
           {{ t('char.strokeOrder') }}
         </h2>
         <RegionChoice
-          v-if="choiceOptions.length > 1 && selected"
-          v-model="selected"
+          v-if="choiceOptions.length > 1 && strokeRegion"
+          v-model="strokeRegion"
           :group-label="t('char.strokeOrder')"
           :options="choiceOptions"
         />
